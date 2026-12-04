@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /syllabus
+Allow: /exam-pattern
+Allow: /pricing
+Allow: /faq
+Allow: /contact
+Allow: /terms
+Allow: /privacy
+
+Disallow: /dashboard
+Disallow: /dashboard/
+Disallow: /exam
+Disallow: /exam/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+
+Sitemap: https://ceeprepnepal.com/sitemap.xml
