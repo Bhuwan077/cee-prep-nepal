@@ -103,10 +103,10 @@ describe('NEET Physics Classified CSV Bank Validation', () => {
     const result = validateQuestionCsv(csv, PHYSICS_SUBJECTS, PHYSICS_TOPICS);
 
     expect(result.errors).toEqual([]);
-    expect(result.validRows.length).toBe(1286);
+    expect(result.validRows.length).toBe(1618);
     expect(result.validRows.every((r) => r.subject_id === 'sub-physics')).toBe(true);
     expect(result.validRows.every((r) => r.explanation.length >= 5)).toBe(true);
-    expect(result.validRows.filter((r) => r.status === 'approved').length).toBe(1283);
+    expect(result.validRows.filter((r) => r.status === 'approved').length).toBe(1615);
     expect(result.validRows.filter((r) => r.status === 'pending_review').length).toBe(3);
 
     const coveredTopicIds = new Set(result.validRows.map((r) => r.topic_id));
@@ -125,7 +125,7 @@ describe('NEET Physics Classified CSV Bank Validation', () => {
       expect(result.validRows.length).toBeGreaterThan(0);
       totalTopicRows += result.validRows.length;
     }
-    expect(totalTopicRows).toBe(1286);
+    expect(totalTopicRows).toBe(1618);
 
     const chapterFiles = fs.readdirSync(CHAPTERS_DIR).filter((f) => f.endsWith('.csv')).sort();
     expect(chapterFiles.length).toBe(28);
@@ -139,6 +139,6 @@ describe('NEET Physics Classified CSV Bank Validation', () => {
       totalChapterRows += result.validRows.length;
     }
 
-    expect(totalChapterRows).toBe(1286);
+    expect(totalChapterRows).toBe(1618);
   });
 });
