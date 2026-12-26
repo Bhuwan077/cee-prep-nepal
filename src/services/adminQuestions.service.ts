@@ -39,6 +39,32 @@ export interface UpsertQuestionInput {
   }>;
 }
 
+// Supabase returns at most 1000 rows per request, so large reads are paged.
+const PAGE_SIZE = 1000;
+
+export async function fetchMatchingQuestionIds(params: QuestionFilterParams): Promise<string[]> {
+  const client = requireSupabaseClient();
+  const ids: string[] = [];
+  for (;;) {
+    let query = client.from('questions').select('id', { count: 'exact' }).order('id');
+
+    if (params.subjectId) query = query.eq('subject_id', params.subjectId);
+    if (params.topicId) query = query.eq('topic_id', params.topicId);
+    if (params.difficulty) query = query.eq('difficulty', params.difficulty);
+    if (params.cognitiveLevel) query = query.eq('cognitive_level', params.cognitiveLevel);
+    if (params.status) query = query.eq('status', params.status);
+    if (params.search?.trim()) {
+      query = query.ilike('question_text', `%${params.search.trim()}%`);
+    }
+
+    const { data, count, error } = await query.range(ids.length, ids.length + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Array<{ id: string }>;
+    ids.push(...rows.map((row) => row.id));
+    if (rows.length === 0 || ids.length >= (count ?? 0)) return ids;
+  }
+}
+
 export async function fetchAdminQuestions(params: QuestionFilterParams) {
   const client = requireSupabaseClient();
   const page = Math.max(1, params.page ?? 1);
@@ -153,12 +179,18 @@ export async function adminBulkUpdateQuestionStatus(
   status: QuestionStatus
 ) {
   const client = requireSupabaseClient();
-  const { data, error } = await client.rpc('admin_bulk_update_question_status', {
-    p_question_ids: questionIds,
-    p_status: status,
-  });
-  if (error) throw new Error(error.message);
-  return data as { updated_count: number };
+  let updated = 0;
+  for (let i = 0; i < questionIds.length; i += 500) {
+    const { data, error } = await client.rpc('admin_bulk_update_question_status', {
+      p_question_ids: questionIds.slice(i, i + 500),
+      p_status: status,
+    });
+    if (error) {
+      throw new Error(`${error.message} (${updated} question(s) were updated before this error.)`);
+    }
+    updated += (data as { updated_count: number }).updated_count;
+  }
+  return { updated_count: updated };
 }
 
 export async function adminDeleteDraftQuestion(questionId: string) {
@@ -171,9 +203,18 @@ export async function adminDeleteDraftQuestion(questionId: string) {
 
 export async function fetchExistingQuestionHashes(): Promise<string[]> {
   const client = requireSupabaseClient();
-  const { data, error } = await client.from('questions').select('question_text').limit(5000);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((row: { question_text: string }) => row.question_text);
+  const texts: string[] = [];
+  for (;;) {
+    const { data, count, error } = await client
+      .from('questions')
+      .select('question_text', { count: 'exact' })
+      .order('id')
+      .range(texts.length, texts.length + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Array<{ question_text: string }>;
+    texts.push(...rows.map((row) => row.question_text));
+    if (rows.length === 0 || texts.length >= (count ?? 0)) return texts;
+  }
 }
 
 export async function uploadQuestionImage(file: File): Promise<string> {

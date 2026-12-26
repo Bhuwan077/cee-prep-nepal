@@ -27,6 +27,7 @@ import {
   adminDeleteDraftQuestion,
   fetchAdminQuestions,
   fetchExistingQuestionHashes,
+  fetchMatchingQuestionIds,
 } from '@/services/adminQuestions.service';
 import {
   exportQuestionsToCsv,
@@ -75,6 +76,11 @@ export function AdminQuestionsPage() {
   const [csvValidation, setCsvValidation] = useState<CsvValidationResult | null>(null);
   const [csvImportSummary, setCsvImportSummary] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const resetView = () => {
+    setPage(1);
+    setSelectedIds([]);
+  };
 
   const { data: subjects = [] } = useQuery({
     queryKey: ['subjects'],
@@ -180,6 +186,17 @@ export function AdminQuestionsPage() {
     }
   };
 
+  const selectAllMutation = useMutation({
+    mutationFn: fetchMatchingQuestionIds,
+    onSuccess: (ids) => setSelectedIds(ids),
+    onError: (err) => {
+      setActionMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to select questions.',
+      });
+    },
+  });
+
   const questions = questionPage?.items ?? [];
   const totalCount = questionPage?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / 20));
@@ -270,7 +287,7 @@ export function AdminQuestionsPage() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setPage(1);
+                resetView();
               }}
               placeholder="Search question text..."
               aria-label="Search question text"
@@ -284,7 +301,7 @@ export function AdminQuestionsPage() {
             onChange={(e) => {
               setSubjectId(e.target.value);
               setTopicId('');
-              setPage(1);
+              resetView();
             }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
@@ -301,7 +318,7 @@ export function AdminQuestionsPage() {
             aria-label="Filter by topic"
             onChange={(e) => {
               setTopicId(e.target.value);
-              setPage(1);
+              resetView();
             }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
@@ -318,7 +335,7 @@ export function AdminQuestionsPage() {
             aria-label="Filter by difficulty"
             onChange={(e) => {
               setDifficulty(e.target.value as DifficultyLevel | '');
-              setPage(1);
+              resetView();
             }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
@@ -333,7 +350,7 @@ export function AdminQuestionsPage() {
             aria-label="Filter by review status"
             onChange={(e) => {
               setStatusFilter(e.target.value as QuestionStatus | '');
-              setPage(1);
+              resetView();
             }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
           >
@@ -350,7 +367,7 @@ export function AdminQuestionsPage() {
             aria-label="Filter by cognitive level"
             onChange={(e) => {
               setCognitiveLevel(e.target.value as CognitiveLevel | '');
-              setPage(1);
+              resetView();
             }}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:col-span-2 lg:col-span-2"
           >
@@ -369,6 +386,25 @@ export function AdminQuestionsPage() {
             {selectedIds.length} question(s) selected
           </span>
           <div className="flex flex-wrap gap-2">
+            {selectedIds.length < totalCount && (
+              <Button
+                size="sm"
+                variant="outline"
+                isLoading={selectAllMutation.isPending}
+                onClick={() =>
+                  selectAllMutation.mutate({
+                    search,
+                    subjectId,
+                    topicId,
+                    difficulty,
+                    cognitiveLevel,
+                    status: statusFilter,
+                  })
+                }
+              >
+                Select all {totalCount} matching
+              </Button>
+            )}
             <Button
               size="sm"
               variant="secondary"
@@ -384,9 +420,11 @@ export function AdminQuestionsPage() {
               size="sm"
               variant="accent"
               isLoading={bulkStatusMutation.isPending}
-              onClick={() =>
-                bulkStatusMutation.mutate({ ids: selectedIds, status: 'published' })
-              }
+              onClick={() => {
+                if (window.confirm(`Publish ${selectedIds.length} question(s)?`)) {
+                  bulkStatusMutation.mutate({ ids: selectedIds, status: 'published' });
+                }
+              }}
             >
               Bulk Publish
             </Button>
